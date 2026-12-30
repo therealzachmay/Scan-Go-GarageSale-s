@@ -1,0 +1,6 @@
+{
+  "name": "Scan & Go GarageSale's",
+  "description": "Create printable, distance-legible garage sale posters with expiring 3-day ($3.99) QR codes and instant GPS directions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

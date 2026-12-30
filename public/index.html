@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scan &amp; Go GarageSale's — Live Directions</title>
+  <style>
+    :root {
+      --bg: #FAF8F3;
+      --card: #FFFFFF;
+      --ink: #14181F;
+      --muted: #525B69;
+      --emerald: #059669;
+      --emerald-soft: #D1FAE5;
+      --amber: #D97706;
+      --amber-soft: #FEF3C7;
+      --crimson: #DC2626;
+      --crimson-soft: #FEE2E2;
+      --border: #E5E1D8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .wrap { width: 100%; max-width: 460px; }
+    .brand {
+      display: inline-block;
+      background: var(--amber-soft);
+      color: #451A03;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      letter-spacing: 0.3px;
+    }
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 10px 28px rgba(20, 24, 31, 0.08);
+    }
+    .card.live { border-color: var(--emerald); }
+    .card.paused { border-color: var(--amber); background: var(--amber-soft); }
+    .card.expired { border-color: var(--crimson); background: var(--crimson-soft); }
+    .pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: #022C22;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      line-height: 1.08;
+      letter-spacing: -0.5px;
+      text-transform: uppercase;
+    }
+    .gps-btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      background: var(--emerald);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 18px;
+      padding: 16px;
+      border-radius: 14px;
+      margin: 14px 0 18px;
+    }
+    .meta { margin: 8px 0; font-size: 15px; color: var(--muted); }
+    .meta strong { color: var(--ink); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip {
+      background: var(--amber-soft);
+      color: #451A03;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+    .foot {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">Scan &amp; Go GarageSale's</div>
+    <section id="content" class="card">
+      <p class="meta">Loading live garage sale details…</p>
+    </section>
+    <p class="foot">QR links automatically expire 72 hours after activation.</p>
+  </main>
+
+  <script>
+    const PROJECT_ID = "project-9aefe9c7-e8c2-484d-8ca";
+    const DATABASE_ID = "ai-studio-android-scangoga-e51336d3-81ee-44e8-a3fc-77df5f7b91ee";
+
+    function readVal(field) {
+      if (!field) return null;
+      if ("stringValue" in field) return field.stringValue;
+      if ("integerValue" in field) return Number(field.integerValue);
+      if ("doubleValue" in field) return Number(field.doubleValue);
+      if ("timestampValue" in field) return new Date(field.timestampValue);
+      if ("arrayValue" in field) return (field.arrayValue.values || []).map(readVal);
+      return null;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getSaleCode() {
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      const idx = parts.indexOf("s");
+      return idx !== -1 && parts[idx + 1] ? parts[idx + 1].trim() : "";
+    }
+
+    async function loadSale() {
+      const root = document.getElementById("content");
+      const saleCode = getSaleCode();
+      if (!saleCode) {
+        root.innerHTML = "<h1>No Sale Code</h1><p class='meta'>Scan a Scan &amp; Go GarageSale's poster QR code to get instant GPS directions.</p>";
+        return;
+      }
+
+      const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/publicSales/${encodeURIComponent(saleCode)}`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          root.className = "card expired";
+          root.innerHTML = "<h1>Sale Not Found</h1><p class='meta'>This QR code is inactive, removed, or has already expired.</p>";
+          return;
+        }
+        const doc = await res.json();
+        const f = doc.fields || {};
+        const title = readVal(f.title) || "GARAGE SALE";
+        const address = readVal(f.address) || "";
+        const hours = readVal(f.dailyHours) || "";
+        const parking = readVal(f.parkingNote) || "";
+        const status = readVal(f.status) || "EXPIRED";
+        const expiresAt = readVal(f.expiresAt);
+        const highlights = readVal(f.highlights) || [];
+        const payments = readVal(f.paymentMethods) || [];
+        const scanCount = Number(readVal(f.scanCount) || 0);
+        const lat = readVal(f.latitude);
+        const lng = readVal(f.longitude);
+
+        const isExpired = !expiresAt || Date.now() >= expiresAt.getTime() || status === "EXPIRED";
+        if (isExpired) {
+          root.className = "card expired";
+          root.innerHTML = `<h1>This Sale Has Ended</h1><p class="meta">The 3-day QR pass for <strong>${escapeHtml(title)}</strong> has expired and directions are disabled.</p>`;
+          return;
+        }
+        if (status === "PAUSED") {
+          root.className = "card paused";
+          root.innerHTML = `<h1>Paused for Weather</h1><p class="meta"><strong>${escapeHtml(title)}</strong> is temporarily paused by the host. Check back shortly!</p>`;
+          return;
+        }
+
+        const dest = (lat !== null && lng !== null) ? `${lat},${lng}` : address;
+        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+        const remainingHrs = Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / 3600000));
+
+        root.className = "card live";
+        root.innerHTML = `
+          <div class="pill">LIVE NOW &middot; ~${remainingHrs}h remaining</div>
+          <h1>${escapeHtml(title)}</h1>
+          <a class="gps-btn" href="${mapsUrl}">Start GPS Directions</a>
+          <p class="meta"><strong>Address:</strong> ${escapeHtml(address)}</p>
+          ${hours ? `<p class="meta"><strong>Hours:</strong> ${escapeHtml(hours)}</p>` : ""}
+          ${parking ? `<p class="meta"><strong>Parking:</strong> ${escapeHtml(parking)}</p>` : ""}
+          ${highlights.length ? `<div class="chips">${highlights.map(h => `<span class="chip">${escapeHtml(h)}</span>`).join("")}</div>` : ""}
+          ${payments.length ? `<p class="meta" style="margin-top:14px;"><strong>Accepts:</strong> ${escapeHtml(payments.join(", "))}</p>` : ""}
+        `;
+
+        // Best-effort live scan count increment (+1 only), anchored to server clock when available
+        // so updatedAt always satisfies `updatedAt <= request.time` in Firestore rules.
+        const serverDateHeader = res.headers.get("date");
+        const serverTimeMs = serverDateHeader ? Date.parse(serverDateHeader) : NaN;
+        const baseNowMs = Number.isFinite(serverTimeMs) ? serverTimeMs : Date.now();
+        const safeUpdatedAtIso = new Date(baseNowMs - 5000).toISOString();
+
+        fetch(`${url}?updateMask.fieldPaths=scanCount&updateMask.fieldPaths=updatedAt`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fields: {
+              scanCount: { integerValue: String(scanCount + 1) },
+              updatedAt: { timestampValue: safeUpdatedAtIso }
+            }
+          })
+        }).catch(() => {});
+      } catch (_err) {
+        root.innerHTML = "<h1>Connection Issue</h1><p class='meta'>Could not load sale info. Please refresh on cellular data.</p>";
+      }
+    }
+    loadSale();
+  </script>
+</body>
+</html>

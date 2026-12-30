@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "GarageSale": {
+      "title": "GarageSale",
+      "description": "Host-owned garage sale poster draft, active 3-day pass, paused sale, or expired record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owning host." },
+        "title": { "type": "string", "description": "Street-legible poster headline (1-80 chars)." },
+        "address": { "type": "string", "description": "Full street address for GPS directions." },
+        "cityZip": { "type": "string", "description": "City, state, or ZIP used for Nearby filtering." },
+        "templateId": {
+          "type": "string",
+          "enum": ["HIGHWAY_AMBER", "STOP_RED", "MODERN_TEAL", "MARKET_CREAM", "INK_SAVER_BW", "ESTATE_GOLD"]
+        },
+        "arrowDirection": {
+          "type": "string",
+          "enum": ["NONE", "LEFT", "RIGHT", "AHEAD", "UTURN"]
+        },
+        "printFormat": {
+          "type": "string",
+          "enum": ["LETTER", "TABLOID", "HALF_SHEET_2UP", "ARROW_SIGN"]
+        },
+        "dailyHours": { "type": "string", "description": "Daily open hours text displayed on poster and scan page." },
+        "highlights": { "type": "array", "description": "Up to 10 short featured item tags." },
+        "paymentMethods": { "type": "array", "description": "Up to 8 accepted payment labels." },
+        "parkingNote": { "type": "string", "description": "Optional parking instructions for drivers." },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "PAUSED", "EXPIRED"]
+        },
+        "saleCode": { "type": "string", "description": "Unique public short code encoded in QR URL." },
+        "qrToken": { "type": "string", "description": "Unique verification token appended to QR URL." },
+        "purchaseToken": { "type": "string", "description": "Optional Google Play or sandbox purchase token." },
+        "passPurchasedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of pass purchase." },
+        "startsAt": { "type": "string", "format": "date-time", "description": "Start timestamp of the 3-day window." },
+        "expiresAt": { "type": "string", "format": "date-time", "description": "Auto-expiry timestamp (startsAt + 72h)." },
+        "latitude": { "type": "number", "description": "Optional latitude for precise GPS routing." },
+        "longitude": { "type": "number", "description": "Optional longitude for precise GPS routing." },
+        "scanCount": { "type": "integer", "description": "Total QR page views recorded." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "title", "address", "cityZip", "templateId", "arrowDirection",
+        "printFormat", "dailyHours", "highlights", "paymentMethods", "parkingNote",
+        "status", "saleCode", "qrToken", "scanCount", "createdAt", "updatedAt"
+      ]
+    },
+    "PassPurchase": {
+      "title": "PassPurchase",
+      "description": "Immutable owner-private audit record for a $3.99 3-day poster pass.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "saleId": { "type": "string" },
+        "saleCode": { "type": "string" },
+        "productId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "purchaseToken": { "type": "string" },
+        "priceDisplay": { "type": "string" },
+        "source": { "type": "string", "enum": ["PLAY_BILLING", "SANDBOX_PREVIEW"] },
+        "purchasedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "saleId", "saleCode", "productId", "orderId", "purchaseToken", "priceDisplay", "source", "purchasedAt"]
+    },
+    "PublicSale": {
+      "title": "PublicSale",
+      "description": "Non-sensitive public projection read by scanned QR landing pages and Nearby discovery.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "saleCode": { "type": "string" },
+        "qrToken": { "type": "string" },
+        "title": { "type": "string" },
+        "address": { "type": "string" },
+        "cityZip": { "type": "string" },
+        "templateId": {
+          "type": "string",
+          "enum": ["HIGHWAY_AMBER", "STOP_RED", "MODERN_TEAL", "MARKET_CREAM", "INK_SAVER_BW", "ESTATE_GOLD"]
+        },
+        "dailyHours": { "type": "string" },
+        "highlights": { "type": "array" },
+        "paymentMethods": { "type": "array" },
+        "parkingNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "EXPIRED"] },
+        "startsAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "scanCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid", "saleCode", "qrToken", "title", "address", "cityZip",
+        "templateId", "dailyHours", "highlights", "paymentMethods", "parkingNote",
+        "status", "startsAt", "expiresAt", "scanCount", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/GarageSale" },
+      "description": "Private host garage sale drafts, active passes, and history."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PassPurchase" },
+      "description": "Immutable owner-private receipt ledger for $3.99 3-day passes."
+    },
+    "/publicSales/{saleCode}": {
+      "schema": { "$ref": "#/entities/PublicSale" },
+      "description": "Public read-only sale info and expiry window for scanned QR links and Nearby tab."
+    }
+  }
+}
